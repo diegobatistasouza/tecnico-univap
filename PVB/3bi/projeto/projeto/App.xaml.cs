@@ -2,7 +2,7 @@
 * Colegio Técnico Antônio Teixeira Fernandes (Univap)
 * Curso Técnico em Informática - Data de Entrega: ___/___/2026
 * Autores do Projeto: Danilo Paiva
-*                     Kelwin Marinho
+*                     Diego Batista
 * Turma: 2H
 * Projeto do 3o Bimestre - Calculadora de Trajetoria Interplanetaria
 * Observação: Aplicacao WPF para a agencia espacial AeroSpaceX.
