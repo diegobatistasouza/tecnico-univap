@@ -1,0 +1,67 @@
+# Aulas (todos os cursos e bimestres)
+**/aulas/
+
+# Dependências
+**/vendor/
+**/node_modules/
+
+# Build .NET / Visual Studio
+**/.vs/
+**/bin/
+**/obj/
+**/publicado/
+*.suo
+*.user
+**/.dtbcache.v2
+**/slnx.sqlite
+*.dll
+*.exe
+*.pdb
+*.cache
+*.baml
+*.lref
+
+# Python
+**/__pycache__/
+*.pyc
+**/venv/
+**/.venv/
+**/.pytest_cache/
+
+# IDEs
+**/.idea/
+**/.vscode/
+
+# SO / editores
+.DS_Store
+Thumbs.db
+desktop.ini
+*.swp
+*~
+
+# Segredos / ambiente
+.env
+.env.*
+# o modelo (sem senha) continua versionado
+!.env.example
+
+*.key
+*.pem
+
+# Logs
+*.log
+
+# Temporários
+*.tmp-*
+**/.tmp-*
+
+# pi (agente)
+.pi/
+
+# PVB 4bi - arquivos gerados pelo programa (base de dados e relatorios)
+PVB/4bi/projeto*/**/pessoas.json
+PVB/4bi/projeto*/**/grafico.html
+PVB/4bi/projeto*/**/pessoas.html
+
+# BdD 4bi - boletim exportado pelo projeto 07 (gerado pelo programa)
+BdD/4bi/projeto*/**/boletim_*.csv

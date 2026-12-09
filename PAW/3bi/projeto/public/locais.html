@@ -1,0 +1,317 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="Gestão de Locais — Cadastro, listagem, edição e exclusão. Protegido por JWT.">
+  <title>Locais — Gestão de Eventos</title>
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body data-protected>
+<header class="header" role="banner">
+  <div class="container">
+    <a href="dashboard.html" class="brand" aria-label="Dashboard">
+      <span class="brand-icon">E</span>
+      Eventos <span style="color:var(--color-text-muted);font-weight:400">· PAW 3BI</span>
+    </a>
+    <nav class="nav" aria-label="Navegação principal" id="mainNav">
+      <a href="dashboard.html">Dashboard</a>
+      <a href="locais.html" class="active" aria-current="page">Locais</a>
+      <a href="eventos.html">Eventos</a>
+      <a href="participantes.html">Participantes</a>
+      <a href="ingressos.html">Ingressos</a>
+      <a href="compras.html">Compras</a>
+      <a href="login.html" id="navLogin">Login</a>
+      <a href="register.html" id="navRegister">Cadastro</a>
+    </nav>
+    <div class="header-actions">
+      <span id="userName" class="badge badge-neutral" style="display:none"></span>
+      <button type="button" id="btnLogout" class="btn btn-ghost btn-sm" style="display:none">Sair</button>
+      <button type="button" class="menu-toggle" aria-label="Abrir menu" aria-expanded="false" onclick="var n=document.getElementById('mainNav');n.classList.toggle('is-open');this.setAttribute('aria-expanded',n.classList.contains('is-open'))">☰</button>
+    </div>
+  </div>
+</header>
+
+<main class="main-content container" role="main">
+  <div class="page-header">
+    <div>
+      <h1>Locais</h1>
+      <p>Cadastre e gerencie locais onde os eventos acontecem. Exige autenticação JWT.</p>
+    </div>
+    <div class="btn-group">
+      <span id="contador" class="badge badge-primary" aria-live="polite">— locais</span>
+      <button type="button" id="btnRecarregar" class="btn btn-secondary btn-sm">↻ Atualizar</button>
+    </div>
+  </div>
+
+  <div id="alertGlobal" class="alert" role="alert" style="display:none"></div>
+
+  <!-- Formulário de Cadastro -->
+  <section class="card" aria-labelledby="titulo-cadastro">
+    <div class="card-header">
+      <h2 id="titulo-cadastro">Cadastrar novo local</h2>
+      <span class="badge badge-neutral">POST /locais</span>
+    </div>
+    <div class="card-body">
+      <form id="formCadastro" novalidate>
+        <div class="form-row">
+          <div class="form-group">
+            <label for="nome">Nome <span class="required">*</span></label>
+            <input type="text" id="nome" name="nome" class="input" placeholder="Ex.: Teatro Municipal" required minlength="2" maxlength="120" autocomplete="off">
+            <p class="form-hint">Nome único no sistema.</p>
+          </div>
+          <div class="form-group">
+            <label for="capacidade">Capacidade <span class="required">*</span></label>
+            <input type="number" id="capacidade" name="capacidade" class="input" placeholder="Ex.: 500" required min="1" step="1">
+          </div>
+        </div>
+        <div class="form-group">
+          <label for="endereco">Endereço <span class="required">*</span></label>
+          <input type="text" id="endereco" name="endereco" class="input" placeholder="Rua, número, bairro — cidade" required minlength="3" autocomplete="off">
+        </div>
+        <div class="flex" style="justify-content:flex-end;gap:8px;margin-top:8px">
+          <button type="reset" class="btn btn-secondary">Limpar</button>
+          <button type="submit" id="btnCadastrar" class="btn btn-primary">Cadastrar local</button>
+        </div>
+      </form>
+    </div>
+  </section>
+
+  <!-- Listagem -->
+  <section class="card" aria-labelledby="titulo-listagem" style="margin-top:var(--space-xl)">
+    <div class="card-header">
+      <h2 id="titulo-listagem">Locais cadastrados</h2>
+      <span class="badge badge-neutral">GET /locais</span>
+    </div>
+    <div class="card-body" style="padding:0">
+      <div id="loading" class="empty-state" role="status" aria-live="polite">
+        <div class="empty-state-icon">⏳</div>
+        <p>Carregando locais...</p>
+      </div>
+      <div class="table-wrapper" id="tableWrapper" style="display:none">
+        <table class="table" aria-label="Tabela de locais">
+          <thead>
+            <tr>
+              <th style="width:60px">ID</th>
+              <th>Nome</th>
+              <th>Endereço</th>
+              <th style="width:120px">Capacidade</th>
+              <th style="width:170px;text-align:right">Ações</th>
+            </tr>
+          </thead>
+          <tbody id="tbody">
+            <!-- preenchido via JS -->
+          </tbody>
+        </table>
+      </div>
+      <div id="empty" class="empty-state" style="display:none">
+        <div class="empty-state-icon">📍</div>
+        <h3>Nenhum local cadastrado</h3>
+        <p>Use o formulário acima para criar o primeiro local.</p>
+      </div>
+    </div>
+  </section>
+</main>
+
+<!-- Modal Editar -->
+<div id="modalEditar" class="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="modalTitulo">
+  <div class="modal">
+    <div class="modal-header">
+      <h3 id="modalTitulo">Editar local</h3>
+      <button type="button" class="modal-close" aria-label="Fechar">×</button>
+    </div>
+    <form id="formEditar" novalidate>
+      <div class="modal-body">
+        <input type="hidden" id="editId">
+        <div class="form-group">
+          <label for="editNome">Nome <span class="required">*</span></label>
+          <input type="text" id="editNome" class="input" required minlength="2">
+        </div>
+        <div class="form-group">
+          <label for="editEndereco">Endereço <span class="required">*</span></label>
+          <input type="text" id="editEndereco" class="input" required>
+        </div>
+        <div class="form-group">
+          <label for="editCapacidade">Capacidade <span class="required">*</span></label>
+          <input type="number" id="editCapacidade" class="input" required min="1" step="1">
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary">Cancelar</button>
+        <button type="submit" id="btnSalvarEdicao" class="btn btn-primary">Salvar alterações</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<footer class="footer" role="contentinfo">
+  <p>PAW 3BI · <a href="dashboard.html">Dashboard</a> · <a href="login.html">Login</a> · <a href="#" data-sair>Logout</a></p>
+</footer>
+
+<script src="js/ApiService.js"></script>
+<script src="js/sessao.js"></script>
+<script>
+// locais.js — CRUD de locais (aulas 2–4: DOM, fetch, ApiService + JWT).
+
+document.addEventListener('DOMContentLoaded', () => {
+  exigirLogin();
+  montarTopo();
+
+  const api = new ApiService(obterToken());
+  const ADMIN = isAdmin();
+
+  const alerta = document.getElementById('alertGlobal');
+  const lista = document.getElementById('tbody');
+  const vazio = document.getElementById('empty');
+  const carregando = document.getElementById('loading');
+  const tabela = document.getElementById('tableWrapper');
+  const contador = document.getElementById('contador');
+  const modal = document.getElementById('modalEditar');
+
+  if (!ADMIN) {
+    const secao = document.getElementById('formCadastro').closest('section');
+    if (secao) secao.style.display = 'none';
+    mostrar('Perfil comum: você pode listar. Só administradores cadastram, editam ou excluem.', 'info');
+  }
+
+  carregar();
+  document.getElementById('formCadastro').addEventListener('submit', cadastrar);
+  document.getElementById('formEditar').addEventListener('submit', salvarEdicao);
+  document.getElementById('btnRecarregar').addEventListener('click', carregar);
+  document.querySelectorAll('.modal-close').forEach((b) => b.addEventListener('click', fecharModal));
+  document.querySelector('#modalEditar .modal-footer .btn-secondary')
+    ?.addEventListener('click', fecharModal);
+  modal.addEventListener('click', (e) => { if (e.target === modal) fecharModal(); });
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') fecharModal();
+  });
+
+  function mostrar(msg, tipo) {
+    alerta.textContent = msg;
+    alerta.className = 'alert alert-' + (tipo === 'error' ? 'danger' : tipo);
+    alerta.style.display = 'flex';
+  }
+
+  function esconder() {
+    alerta.style.display = 'none';
+    alerta.textContent = '';
+  }
+
+  async function carregar() {
+    carregando.style.display = '';
+    tabela.style.display = 'none';
+    vazio.style.display = 'none';
+    esconder();
+    const res = await api.get('/locais');
+    carregando.style.display = 'none';
+    if (!res || !res.success) {
+      if (sessaoExpirada(res)) { sair(); return; }
+      mostrar((res && res.message) || 'Erro ao carregar locais.', 'error');
+      return;
+    }
+    desenhar(res.data.locais || []);
+  }
+
+  function desenhar(locais) {
+    lista.innerHTML = '';
+    contador.textContent = locais.length + (locais.length === 1 ? ' local' : ' locais');
+    if (!locais.length) {
+      vazio.style.display = '';
+      return;
+    }
+    tabela.style.display = '';
+    for (const l of locais) {
+      const tr = document.createElement('tr');
+      tr.innerHTML =
+        '<td><span class="badge badge-neutral">#' + l.id_local + '</span></td>' +
+        '<td><strong></strong></td>' +
+        '<td></td>' +
+        '<td><span class="badge badge-primary">' + l.capacidade + '</span></td>' +
+        '<td><div class="table-actions">' +
+        (ADMIN
+          ? '<button type="button" class="btn btn-secondary btn-sm" data-editar>✎ Editar</button>' +
+            '<button type="button" class="btn btn-danger btn-sm" data-excluir>🗑 Excluir</button>'
+          : '<span class="muted">—</span>') +
+        '</div></td>';
+      tr.children[1].querySelector('strong').textContent = l.nome;
+      tr.children[2].textContent = l.endereco;
+      if (ADMIN) {
+        tr.querySelector('[data-editar]').addEventListener('click', () => abrirModal(l));
+        tr.querySelector('[data-excluir]').addEventListener('click', (e) => excluir(l, e.target));
+      }
+      lista.appendChild(tr);
+    }
+  }
+
+  async function cadastrar(e) {
+    e.preventDefault();
+    const nome = document.getElementById('nome').value.trim();
+    const endereco = document.getElementById('endereco').value.trim();
+    const capacidade = parseInt(document.getElementById('capacidade').value, 10);
+    if (!nome || !endereco || !(capacidade >= 1)) {
+      mostrar('Preencha nome, endereço e capacidade válida (≥1).', 'error');
+      return;
+    }
+    const res = await api.post('/locais', { local: { nome, endereco, capacidade } });
+    if (res && res.success) {
+      e.target.reset();
+      await carregar();
+      mostrar('Local "' + nome + '" cadastrado com sucesso!', 'success');
+    } else {
+      if (sessaoExpirada(res)) { sair(); return; }
+      mostrar((res && res.message) || 'Erro ao cadastrar local.', 'error');
+    }
+  }
+
+  function abrirModal(l) {
+    document.getElementById('editId').value = l.id_local;
+    document.getElementById('editNome').value = l.nome || '';
+    document.getElementById('editEndereco').value = l.endereco || '';
+    document.getElementById('editCapacidade').value = l.capacidade || '';
+    modal.classList.add('is-open');
+    document.body.style.overflow = 'hidden';
+  }
+
+  function fecharModal() {
+    modal.classList.remove('is-open');
+    document.body.style.overflow = '';
+  }
+
+  async function salvarEdicao(e) {
+    e.preventDefault();
+    const id = document.getElementById('editId').value;
+    const nome = document.getElementById('editNome').value.trim();
+    const endereco = document.getElementById('editEndereco').value.trim();
+    const capacidade = parseInt(document.getElementById('editCapacidade').value, 10);
+    if (!id || !nome || !endereco || !(capacidade >= 1)) {
+      mostrar('Preencha todos os campos para editar.', 'error');
+      return;
+    }
+    const res = await api.put('/locais', id, { local: { nome, endereco, capacidade } });
+    if (res && res.success) {
+      fecharModal();
+      await carregar();
+      mostrar('Local atualizado com sucesso!', 'success');
+    } else {
+      if (sessaoExpirada(res)) { sair(); return; }
+      mostrar((res && res.message) || 'Erro ao atualizar local.', 'error');
+    }
+  }
+
+  async function excluir(l, botao) {
+    if (!confirm('Excluir o local "' + l.nome + '" (ID ' + l.id_local + ')?')) return;
+    botao.disabled = true;
+    const res = await api.delete('/locais', l.id_local);
+    if (res && res.success) {
+      carregar();
+      mostrar('Local excluído com sucesso.', 'success');
+    } else {
+      if (sessaoExpirada(res)) { sair(); return; }
+      mostrar((res && res.message) || 'Erro ao excluir local.', 'error');
+      carregar();
+    }
+  }
+});
+</script>
+</body>
+</html>

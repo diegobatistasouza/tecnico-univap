@@ -1,0 +1,399 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="Gestão de Ingressos — Cadastro, listagem, edição e exclusão. Protegido por JWT.">
+  <title>Ingressos — Gestão de Eventos</title>
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body data-protected>
+<header class="header" role="banner">
+  <div class="container">
+    <a href="dashboard.html" class="brand" aria-label="Dashboard">
+      <span class="brand-icon">E</span>
+      Eventos <span style="color:var(--color-text-muted);font-weight:400">· PAW 3BI</span>
+    </a>
+    <nav class="nav" aria-label="Navegação principal" id="mainNav">
+      <a href="dashboard.html">Dashboard</a>
+      <a href="locais.html">Locais</a>
+      <a href="eventos.html">Eventos</a>
+      <a href="participantes.html">Participantes</a>
+      <a href="ingressos.html" class="active" aria-current="page">Ingressos</a>
+      <a href="compras.html">Compras</a>
+      <a href="login.html" id="navLogin">Login</a>
+      <a href="register.html" id="navRegister">Cadastro</a>
+    </nav>
+    <div class="header-actions">
+      <span id="userName" class="badge badge-neutral" style="display:none"></span>
+      <button type="button" id="btnLogout" class="btn btn-ghost btn-sm" style="display:none">Sair</button>
+      <button type="button" class="menu-toggle" aria-label="Abrir menu" aria-expanded="false" onclick="var n=document.getElementById('mainNav');n.classList.toggle('is-open');this.setAttribute('aria-expanded',n.classList.contains('is-open'))">☰</button>
+    </div>
+  </div>
+</header>
+
+<main class="main-content container" role="main">
+  <div class="page-header">
+    <div>
+      <h1>Ingressos</h1>
+      <p>Lotes por evento: tipo, preço, quantidade total e disponível. Tipo único por evento.</p>
+    </div>
+    <div class="btn-group">
+      <span id="contador" class="badge badge-primary" aria-live="polite">— ingressos</span>
+      <button type="button" id="btnRecarregar" class="btn btn-secondary btn-sm">↻ Atualizar</button>
+    </div>
+  </div>
+
+  <div id="alertGlobal" class="alert" role="alert" style="display:none"></div>
+
+  <!-- Cadastro -->
+  <section class="card" aria-labelledby="titulo-cadastro">
+    <div class="card-header">
+      <h2 id="titulo-cadastro">Cadastrar ingresso</h2>
+      <span class="badge badge-neutral">POST /ingressos</span>
+    </div>
+    <div class="card-body">
+      <form id="formCadastro" novalidate>
+        <div class="form-row">
+          <div class="form-group">
+            <label for="tipo">Tipo <span class="required">*</span></label>
+            <select id="tipo" name="tipo" class="select" required>
+              <option value="" disabled selected>Selecione o tipo</option>
+              <option value="Inteira">Inteira</option>
+              <option value="Meia-entrada">Meia-entrada</option>
+              <option value="VIP">VIP</option>
+              <option value="Camarote">Camarote</option>
+              <option value="Promocional">Promocional</option>
+              <option value="Estudante">Estudante</option>
+            </select>
+            <p class="form-hint">Tipo deve ser único por evento.</p>
+          </div>
+          <div class="form-group">
+            <label for="preco">Preço (R$) <span class="required">*</span></label>
+            <input type="number" id="preco" name="preco" class="input" placeholder="Ex.: 99.90" required min="0" step="0.01">
+          </div>
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label for="quantidadeTotal">Quantidade total <span class="required">*</span></label>
+            <input type="number" id="quantidadeTotal" name="quantidadeTotal" class="input" placeholder="Ex.: 200" required min="1" step="1">
+            <p class="form-hint">O estoque começa cheio; a API controla o disponível.</p>
+          </div>
+        </div>
+        <div class="form-group">
+          <label for="idEvento">Evento <span class="required">*</span></label>
+          <select id="idEvento" name="idEvento" class="select" required>
+            <option value="">Carregando eventos...</option>
+          </select>
+          <p class="form-hint">Ingresso pertence a um evento. <a href="eventos.html">Gerenciar eventos</a></p>
+        </div>
+        <div class="flex" style="justify-content:flex-end;gap:8px;margin-top:8px">
+          <button type="reset" class="btn btn-secondary">Limpar</button>
+          <button type="submit" id="btnCadastrar" class="btn btn-primary">Cadastrar ingresso</button>
+        </div>
+      </form>
+    </div>
+  </section>
+
+  <!-- Listagem -->
+  <section class="card" aria-labelledby="titulo-listagem" style="margin-top:var(--space-xl)">
+    <div class="card-header">
+      <h2 id="titulo-listagem">Ingressos cadastrados</h2>
+      <span class="badge badge-neutral">GET /ingressos</span>
+    </div>
+    <div class="card-body" style="padding:0">
+      <div id="loading" class="empty-state" role="status" aria-live="polite">
+        <div class="empty-state-icon">⏳</div>
+        <p>Carregando ingressos e eventos...</p>
+      </div>
+      <div class="table-wrapper" id="tableWrapper" style="display:none">
+        <table class="table" aria-label="Tabela de ingressos">
+          <thead>
+            <tr>
+              <th style="width:60px">ID</th>
+              <th>Tipo</th>
+              <th>Preço</th>
+              <th>Qtd Total</th>
+              <th>Disponível</th>
+              <th>Evento</th>
+              <th style="width:170px;text-align:right">Ações</th>
+            </tr>
+          </thead>
+          <tbody id="tbody"></tbody>
+        </table>
+      </div>
+      <div id="empty" class="empty-state" style="display:none">
+        <div class="empty-state-icon">🎟️</div>
+        <h3>Nenhum ingresso encontrado</h3>
+        <p>Cadastre o primeiro ingresso acima.</p>
+      </div>
+    </div>
+  </section>
+</main>
+
+<!-- Modal Editar -->
+<div id="modalEditar" class="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="modalTitulo">
+  <div class="modal">
+    <div class="modal-header">
+      <h3 id="modalTitulo">Editar ingresso</h3>
+      <button type="button" class="modal-close" aria-label="Fechar">×</button>
+    </div>
+    <form id="formEditar" novalidate>
+      <div class="modal-body">
+        <input type="hidden" id="editId">
+        <div class="form-row">
+          <div class="form-group">
+            <label for="editTipo">Tipo <span class="required">*</span></label>
+            <select id="editTipo" class="select" required>
+              <option value="Inteira">Inteira</option>
+              <option value="Meia-entrada">Meia-entrada</option>
+              <option value="VIP">VIP</option>
+              <option value="Camarote">Camarote</option>
+              <option value="Promocional">Promocional</option>
+              <option value="Estudante">Estudante</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label for="editPreco">Preço <span class="required">*</span></label>
+            <input type="number" id="editPreco" class="input" required min="0" step="0.01">
+          </div>
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label for="editQuantidadeTotal">Qtd total <span class="required">*</span></label>
+            <input type="number" id="editQuantidadeTotal" class="input" required min="1" step="1">
+            <p class="form-hint">O disponível é recalculado pela API (total menos vendidos).</p>
+          </div>
+        </div>
+        <div class="form-group">
+          <label for="editIdEvento">Evento <span class="required">*</span></label>
+          <select id="editIdEvento" class="select" required></select>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary">Cancelar</button>
+        <button type="submit" id="btnSalvarEdicao" class="btn btn-primary">Salvar alterações</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<footer class="footer" role="contentinfo">
+  <p>PAW 3BI · <a href="dashboard.html">Dashboard</a> · <a href="login.html">Login</a> · <a href="#" data-sair>Logout</a></p>
+</footer>
+
+<script src="js/ApiService.js"></script>
+<script src="js/sessao.js"></script>
+<script>
+// ingressos.js — CRUD de ingressos (aulas 2–4: DOM, fetch, ApiService + JWT).
+// O estoque disponível é controlado pela API (começa cheio).
+
+document.addEventListener('DOMContentLoaded', () => {
+  exigirLogin();
+  montarTopo();
+
+  const api = new ApiService(obterToken());
+  const ADMIN = isAdmin();
+
+  const alerta = document.getElementById('alertGlobal');
+  const lista = document.getElementById('tbody');
+  const vazio = document.getElementById('empty');
+  const carregando = document.getElementById('loading');
+  const tabela = document.getElementById('tableWrapper');
+  const contador = document.getElementById('contador');
+  const modal = document.getElementById('modalEditar');
+  const comboEvento = document.getElementById('idEvento');
+  const comboEditar = document.getElementById('editIdEvento');
+  let eventos = [];
+
+  if (!ADMIN) {
+    const secao = document.getElementById('formCadastro').closest('section');
+    if (secao) secao.style.display = 'none';
+    mostrar('Perfil comum: você pode listar. Só administradores cadastram, editam ou excluem.', 'info');
+  }
+
+  carregarTudo();
+  document.getElementById('formCadastro').addEventListener('submit', cadastrar);
+  document.getElementById('formEditar').addEventListener('submit', salvarEdicao);
+  document.getElementById('btnRecarregar').addEventListener('click', carregarTudo);
+  document.querySelectorAll('.modal-close').forEach((b) => b.addEventListener('click', fecharModal));
+  document.querySelector('#modalEditar .modal-footer .btn-secondary')
+    ?.addEventListener('click', fecharModal);
+  modal.addEventListener('click', (e) => { if (e.target === modal) fecharModal(); });
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') fecharModal();
+  });
+
+  const tituloEvento = (id) => (eventos.find((e) => e.id_evento === id)?.titulo || '#' + id);
+  const dinheiro = (v) => Number(v).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+
+  function mostrar(msg, tipo) {
+    alerta.textContent = msg;
+    alerta.className = 'alert alert-' + (tipo === 'error' ? 'danger' : tipo);
+    alerta.style.display = 'flex';
+  }
+
+  function esconder() {
+    alerta.style.display = 'none';
+    alerta.textContent = '';
+  }
+
+  async function carregarTudo() {
+    carregando.style.display = '';
+    tabela.style.display = 'none';
+    vazio.style.display = 'none';
+    esconder();
+    const resEventos = await api.get('/eventos');
+    if (!resEventos || !resEventos.success) {
+      if (sessaoExpirada(resEventos)) { sair(); return; }
+      mostrar('Erro ao carregar eventos.', 'error');
+      return;
+    }
+    eventos = resEventos.data.eventos || [];
+    encherCombo(comboEvento, '');
+    await carregar();
+  }
+
+  function encherCombo(select, selecionado) {
+    select.innerHTML = '';
+    const vazio = document.createElement('option');
+    vazio.value = '';
+    vazio.textContent = 'Selecione um evento...';
+    select.appendChild(vazio);
+    for (const e of eventos) {
+      const op = document.createElement('option');
+      op.value = e.id_evento;
+      op.textContent = '#' + e.id_evento + ' — ' + e.titulo;
+      if (String(e.id_evento) === String(selecionado)) op.selected = true;
+      select.appendChild(op);
+    }
+  }
+
+  async function carregar() {
+    const res = await api.get('/ingressos');
+    carregando.style.display = 'none';
+    if (!res || !res.success) {
+      if (sessaoExpirada(res)) { sair(); return; }
+      mostrar((res && res.message) || 'Erro ao carregar ingressos.', 'error');
+      return;
+    }
+    desenhar(res.data.ingressos || []);
+  }
+
+  function desenhar(ingressos) {
+    lista.innerHTML = '';
+    contador.textContent = ingressos.length + (ingressos.length === 1 ? ' ingresso' : ' ingressos');
+    if (!ingressos.length) {
+      vazio.style.display = '';
+      return;
+    }
+    tabela.style.display = '';
+    for (const i of ingressos) {
+      const tr = document.createElement('tr');
+      tr.innerHTML =
+        '<td><span class="badge badge-neutral">#' + i.id_ingresso + '</span></td>' +
+        '<td></td>' +
+        '<td>' + dinheiro(i.preco) + '</td>' +
+        '<td>' + i.quantidade_total + '</td>' +
+        '<td><span class="badge badge-primary">' + i.quantidade_disponivel + '</span></td>' +
+        '<td></td>' +
+        '<td><div class="table-actions">' +
+        (ADMIN
+          ? '<button type="button" class="btn btn-secondary btn-sm">✎ Editar</button>' +
+            '<button type="button" class="btn btn-danger btn-sm">🗑 Excluir</button>'
+          : '<span class="muted">—</span>') +
+        '</div></td>';
+      tr.children[1].textContent = i.tipo;
+      tr.children[5].textContent = tituloEvento(i.id_evento);
+      if (ADMIN) {
+        const [btnEditar, btnExcluir] = tr.querySelectorAll('button');
+        btnEditar.addEventListener('click', () => abrirModal(i));
+        btnExcluir.addEventListener('click', () => excluir(i));
+      }
+      lista.appendChild(tr);
+    }
+  }
+
+  function lerNumero(id, minimo) {
+    const v = Number(document.getElementById(id).value);
+    return Number.isFinite(v) && v >= minimo ? v : null;
+  }
+
+  async function cadastrar(e) {
+    e.preventDefault();
+    const ingresso = {
+      tipo: document.getElementById('tipo').value,
+      preco: lerNumero('preco', 0),
+      quantidade_total: lerNumero('quantidadeTotal', 1),
+      id_evento: Number(document.getElementById('idEvento').value),
+    };
+    if (!ingresso.tipo || ingresso.preco === null || ingresso.quantidade_total === null || !ingresso.id_evento) {
+      mostrar('Preencha todos os campos corretamente.', 'error');
+      return;
+    }
+    const res = await api.post('/ingressos', { ingresso });
+    if (res && res.success) {
+      e.target.reset();
+      await carregar();
+      mostrar('Ingresso "' + ingresso.tipo + '" cadastrado com sucesso!', 'success');
+    } else {
+      if (sessaoExpirada(res)) { sair(); return; }
+      mostrar((res && res.message) || 'Erro ao cadastrar ingresso.', 'error');
+    }
+  }
+
+  function abrirModal(i) {
+    document.getElementById('editId').value = i.id_ingresso;
+    document.getElementById('editTipo').value = i.tipo;
+    document.getElementById('editPreco').value = i.preco;
+    document.getElementById('editQuantidadeTotal').value = i.quantidade_total;
+    encherCombo(comboEditar, i.id_evento);
+    modal.classList.add('is-open');
+    document.body.style.overflow = 'hidden';
+  }
+
+  function fecharModal() {
+    modal.classList.remove('is-open');
+    document.body.style.overflow = '';
+  }
+
+  async function salvarEdicao(e) {
+    e.preventDefault();
+    const id = document.getElementById('editId').value;
+    const ingresso = {
+      tipo: document.getElementById('editTipo').value,
+      preco: lerNumero('editPreco', 0),
+      quantidade_total: lerNumero('editQuantidadeTotal', 1),
+      id_evento: Number(document.getElementById('editIdEvento').value),
+    };
+    if (!id || !ingresso.tipo || ingresso.preco === null || ingresso.quantidade_total === null || !ingresso.id_evento) {
+      mostrar('Preencha todos os campos corretamente.', 'error');
+      return;
+    }
+    const res = await api.put('/ingressos', id, { ingresso });
+    if (res && res.success) {
+      fecharModal();
+      await carregar();
+      mostrar('Ingresso atualizado com sucesso!', 'success');
+    } else {
+      if (sessaoExpirada(res)) { sair(); return; }
+      mostrar((res && res.message) || 'Erro ao atualizar ingresso.', 'error');
+    }
+  }
+
+  async function excluir(i) {
+    if (!confirm('Excluir o ingresso "' + i.tipo + '" (ID ' + i.id_ingresso + ')?')) return;
+    const res = await api.delete('/ingressos', i.id_ingresso);
+    if (res && res.success) {
+      carregar();
+      mostrar('Ingresso excluído com sucesso.', 'success');
+    } else {
+      if (sessaoExpirada(res)) { sair(); return; }
+      mostrar((res && res.message) || 'Erro ao excluir ingresso.', 'error');
+      carregar();
+    }
+  }
+});
+</script>
+</body>
+</html>
