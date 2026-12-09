@@ -1,7 +1,7 @@
 /* *******************************************************************
 * Colegio Tecnico Antonio Teixeira Fernandes (Univap)
 * Curso Tecnico em Informatica - Data de Entrega: 16/09/2026
-* Autores do Projeto: Danilo Paiva
+* Autores do Projeto: Danilo Paiva e Diego Batista
 * Turma: 2H
 * Atividade Proposta em aula
 * Observacao: Exercicio 9 - Quantos Dias Faltam para o Fim do Ano
